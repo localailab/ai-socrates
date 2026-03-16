@@ -158,8 +158,15 @@ export default function App() {
     if (jaVoice) utterance.voice = jaVoice;
 
     utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
+    utterance.onend = () => {
+      setIsSpeaking(false);
+      // 発話終了後、少し間を置いてニュートラルに戻す
+      setTimeout(() => setAnimation(null), 800);
+    };
+    utterance.onerror = () => {
+      setIsSpeaking(false);
+      setAnimation(null);
+    };
     window.speechSynthesis.speak(utterance);
   };
 
@@ -194,9 +201,13 @@ export default function App() {
       if (data.type === "error") throw new Error(data.error?.message || JSON.stringify(data));
 
       // アニメーションパラメータを適用
+      console.log("=== Client: full response ===", data);
+      console.log("animation field:", data.animation);
       if (data.animation) {
-        console.log("Animation:", data.animation);
+        console.log("✅ Applying animation:", JSON.stringify(data.animation));
         setAnimation(data.animation);
+      } else {
+        console.log("⚠️ No animation in response");
       }
 
       const text = data.content?.map((b) => b.text || "").join("") || "...";

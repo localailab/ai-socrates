@@ -37,6 +37,11 @@ const ANIMATION_TOOL = {
           enum: ["idle", "lean_forward", "lean_back", "shrug", "bow"],
           description: "体の動き",
         },
+        hand_gesture: {
+          type: "string",
+          enum: ["relaxed", "thinking", "explain_one", "explain_both", "emphasize", "arms_crossed"],
+          description: "両手の身振り手振り。relaxed=自然に下ろす, thinking=右手を顎に当て左手で肘を支えて考える, explain_one=片手を前に出して説明, explain_both=両手を胸の前で開閉して説明, emphasize=手を前に押し出して強調, arms_crossed=リラックスした腕組み",
+        },
         speak_speed: {
           type: "number",
           description: "話す速度（0.5〜2.0）。興奮時は速く、考え込む時はゆっくり",
@@ -46,7 +51,7 @@ const ANIMATION_TOOL = {
           description: "動きの強さ（0.0〜1.0）。穏やかな話は低く、強調時は高く",
         },
       },
-      required: ["emotion", "gesture", "body_motion", "speak_speed", "intensity"],
+      required: ["emotion", "gesture", "body_motion", "hand_gesture", "speak_speed", "intensity"],
     },
   },
 };
@@ -71,12 +76,19 @@ app.post("/api/chat", async (req, res) => {
       max_tokens: max_tokens || 1000,
       messages: openaiMessages,
       tools: [ANIMATION_TOOL],
-      tool_choice: "auto",
+      tool_choice: { type: "function", function: { name: "set_avatar_animation" } },
     });
 
     const choice = completion.choices[0];
     let text = "";
     let animation = null;
+
+    // --- デバッグログ ---
+    console.log("=== OpenAI Response ===");
+    console.log("finish_reason:", choice.finish_reason);
+    console.log("content:", choice.message.content ? choice.message.content.substring(0, 100) + "..." : "(null)");
+    console.log("tool_calls:", choice.message.tool_calls ? JSON.stringify(choice.message.tool_calls, null, 2) : "(none)");
+    console.log("======================");
 
     // テキスト応答を取得
     if (choice.message.content) {
@@ -89,9 +101,9 @@ app.post("/api/chat", async (req, res) => {
         if (toolCall.function.name === "set_avatar_animation") {
           try {
             animation = JSON.parse(toolCall.function.arguments);
-            console.log("Animation params:", animation);
+            console.log("✅ Animation params:", JSON.stringify(animation, null, 2));
           } catch (e) {
-            console.error("Failed to parse animation:", e);
+            console.error("❌ Failed to parse animation:", e);
           }
         }
       }
@@ -118,6 +130,7 @@ app.post("/api/chat", async (req, res) => {
     if (!text) text = "...";
 
     console.log("Response OK, model:", completion.model);
+    console.log("Final animation sent to client:", animation ? JSON.stringify(animation) : "(null - no animation!)");
 
     res.json({
       content: [{ type: "text", text }],
