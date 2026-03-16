@@ -1,0 +1,17 @@
+node_modules/
+dist/
+
+# env / secrets
+.env
+.env.*
+!.env.example
+
+# SSH keys
+id_rsa
+id_ed25519
+*.pem
+*.key
+
+# OS
+.DS_Store
+Thumbs.db
