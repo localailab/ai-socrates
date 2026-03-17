@@ -144,30 +144,52 @@ export default function App() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
-  const speak = (text) => {
-    if (!("speechSynthesis" in window)) return;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "ja-JP";
-    utterance.rate = 0.95;
-    utterance.pitch = 0.85;
+  const audioRef = useRef(null);
 
-    // Try to find a Japanese voice
-    const voices = window.speechSynthesis.getVoices();
-    const jaVoice = voices.find((v) => v.lang.startsWith("ja"));
-    if (jaVoice) utterance.voice = jaVoice;
+  const speak = async (text) => {
+    if (!text) return;
 
-    utterance.onstart = () => setIsSpeaking(true);
-    utterance.onend = () => {
+    // 前の音声を停止
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current = null;
+    }
+
+    try {
+      const params = new URLSearchParams({
+        text,
+        speaker_id: "0",
+        style: "Neutral",
+        length: "1.0",
+      });
+
+      const resp = await fetch(`/api/tts?${params}`);
+      if (!resp.ok) throw new Error("TTS failed");
+
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audioRef.current = audio;
+
+      audio.onended = () => {
+        setIsSpeaking(false);
+        setTimeout(() => setAnimation(null), 800);
+        URL.revokeObjectURL(url);
+        audioRef.current = null;
+      };
+      audio.onerror = () => {
+        setIsSpeaking(false);
+        setAnimation(null);
+        URL.revokeObjectURL(url);
+        audioRef.current = null;
+      };
+
+      setIsSpeaking(true);
+      await audio.play();
+    } catch (err) {
+      console.error("TTS error:", err);
       setIsSpeaking(false);
-      // 発話終了後、少し間を置いてニュートラルに戻す
-      setTimeout(() => setAnimation(null), 800);
-    };
-    utterance.onerror = () => {
-      setIsSpeaking(false);
-      setAnimation(null);
-    };
-    window.speechSynthesis.speak(utterance);
+    }
   };
 
   const sendMessage = async (userText) => {
@@ -307,7 +329,7 @@ export default function App() {
               fontSize: "20px", fontWeight: 700, letterSpacing: "-0.02em",
               fontFamily: "'Noto Serif JP', serif", color: "#1a1a18",
             }}>
-              ソクラテス問答 AI
+              ソクラテス江 問答AI
             </h1>
             <div style={{ display: "flex", alignItems: "center", gap: "8px", marginTop: "2px" }}>
               <p style={{ fontSize: "12px", color: "rgba(0,0,0,0.5)", fontFamily: "'Noto Sans JP', sans-serif" }}>

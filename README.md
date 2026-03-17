@@ -1,0 +1,1 @@
+https://huggingface.co/Mofa-Xingche/girl-style-bert-vits2-JPExtra-models

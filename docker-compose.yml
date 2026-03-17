@@ -1,0 +1,16 @@
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "3001:3001"
+    env_file:
+      - .env
+    environment:
+      - TTS_URL=http://tts:5000
+    depends_on:
+      - tts
+
+  tts:
+    build: ./tts
+    ports:
+      - "5001:5000"
